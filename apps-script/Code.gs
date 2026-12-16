@@ -1,12 +1,11 @@
 /**
  * Planning des réservations Evian — "base de données" Google Sheet.
+ * Version 2 (16/12/2026) : séjours sur plusieurs espaces, surbooking autorisé,
+ * plus de code de modification, coordonnées bancaires dans « Paramètres ».
  *
- * Ce script est publié en "Application Web" (exécuter en tant que : moi,
- * accès : tout le monde). La page web (GitHub Pages) l'appelle pour lire
- * et enregistrer les réservations dans la Google Sheet ci-dessous.
- *
- * Les réglages (capacités, tarif, code administrateur) se modifient
- * directement dans l'onglet "Paramètres" de la Google Sheet.
+ * Publié en "Application Web" (exécuter en tant que : moi, accès : tout le
+ * monde). La page web (GitHub Pages) l'appelle pour lire et enregistrer.
+ * Les réglages se modifient dans l'onglet "Paramètres" de la Google Sheet.
  */
 
 var SPREADSHEET_ID = '1E11m-orj0N5u8vxDRcszf-uXyXGEVT5STRXpAm8fvMw';
@@ -15,20 +14,21 @@ var SHEET_RESA = 'Réservations';
 var SHEET_PARAMS = 'Paramètres';
 var HEADERS = ['ID', 'Créée le', 'Espace', 'Arrivée', 'Départ', 'Personnes',
                'Famille / responsable', 'Commentaire', 'Code modif', 'Statut',
-               'Modifiée le'];
+               'Modifiée le', 'Séjour'];
+var NCOL = HEADERS.length;
 
 var DEFAULT_PARAMS = [
-  ['Paramètre', 'Valeur', 'Explication'],
   ['Capacité Appartement', 6, 'Nombre de couchages (2 lits doubles + canapé)'],
   ['Capacité Bibliothèque', 8, 'Nombre de couchages (2 lits doubles + 4 lits simples)'],
   ['Tarif par nuit et par personne (€)', 5, 'Forfait journalier'],
-  ['Code administrateur', '', 'Permet de modifier ou annuler n\'importe quelle réservation'],
-  ['Nom affiché', 'Evian — planning de la maison', 'Titre de la page']
+  ['Code administrateur', '', '(plus utilisé)'],
+  ['Nom affiché', 'Evian — planning de la maison', 'Titre de la page'],
+  ['Titulaire du compte', 'VETTESE HELENE', 'Nom exact du titulaire, pour le virement'],
+  ['IBAN', 'FR76 4061 8803 6300 0403 2728 117', 'Compte de l\'indivision'],
+  ['BIC', 'BOUSFRPPXXX', '']
 ];
 
-/* ------------------------------------------------------------------ */
-/* Point d'entrée : à lancer une fois depuis l'éditeur (bouton Exécuter) */
-/* ------------------------------------------------------------------ */
+/* À lancer une fois depuis l'éditeur (bouton Exécuter) après chaque mise à jour */
 function installer() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   ss.setSpreadsheetLocale('fr_FR');
@@ -40,38 +40,44 @@ function installer() {
     if (resa.getLastRow() > 1) resa = ss.insertSheet(SHEET_RESA);
     resa.setName(SHEET_RESA);
   }
-  resa.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS])
+  resa.getRange(1, 1, 1, NCOL).setValues([HEADERS])
       .setFontWeight('bold').setBackground('#dbeaf7');
   resa.setFrozenRows(1);
-  resa.getRange('A:K').setNumberFormat('@');
+  resa.getRange('A:L').setNumberFormat('@');
   resa.getRange('F:F').setNumberFormat('0');
   resa.setColumnWidth(7, 220);
   resa.setColumnWidth(8, 280);
+  ensureParams_();
+  Logger.log('Installation terminée.');
+}
 
-  var params = ss.getSheetByName(SHEET_PARAMS);
-  if (!params) {
-    params = ss.insertSheet(SHEET_PARAMS);
-    var rows = DEFAULT_PARAMS.map(function (r) { return r.slice(); });
-    rows[4][1] = genCode_(6);
-    params.getRange(1, 1, rows.length, 3).setValues(rows);
-    params.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#dbeaf7');
-    params.setColumnWidth(1, 260);
-    params.setColumnWidth(2, 220);
-    params.setColumnWidth(3, 420);
-    params.getRange('B5').setNumberFormat('@');
+function ensureParams_() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName(SHEET_PARAMS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_PARAMS);
+    sh.getRange(1, 1, 1, 3).setValues([['Paramètre', 'Valeur', 'Explication']])
+      .setFontWeight('bold').setBackground('#dbeaf7');
+    sh.setColumnWidth(1, 260); sh.setColumnWidth(2, 260); sh.setColumnWidth(3, 420);
   }
-  Logger.log('Installation terminée. Code administrateur : ' + getParams_().adminCode);
+  var have = {};
+  if (sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues()
+      .forEach(function (r) { have[String(r[0]).trim()] = 1; });
+  }
+  DEFAULT_PARAMS.forEach(function (row) {
+    if (!have[row[0]]) {
+      var r = sh.getLastRow() + 1;
+      sh.getRange(r, 2).setNumberFormat('@');
+      sh.getRange(r, 1, 1, 3).setValues([row]);
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
-/* API web                                                             */
-/* ------------------------------------------------------------------ */
 function doGet(e) {
-  try {
-    return json_(publicData_());
-  } catch (err) {
-    return json_({ ok: false, error: String(err && err.message || err) });
-  }
+  try { return json_(publicData_()); }
+  catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
 }
 
 function doPost(e) {
@@ -80,10 +86,8 @@ function doPost(e) {
     lock.waitLock(20000);
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var res;
-    if (body.action === 'add') res = add_(body);
-    else if (body.action === 'update') res = update_(body);
+    if (body.action === 'save') res = save_(body);
     else if (body.action === 'cancel') res = cancel_(body);
-    else if (body.action === 'check') res = checkCode_(body);
     else throw new Error('Action inconnue.');
     var out = publicData_();
     for (var k in res) out[k] = res[k];
@@ -100,14 +104,15 @@ function publicData_() {
   var p = getParams_();
   var list = readAll_().filter(function (r) { return r.statut !== 'annulée'; })
     .map(function (r) {
-      return { id: r.id, espace: r.espace, arrivee: r.arrivee, depart: r.depart,
-               personnes: r.personnes, famille: r.famille, commentaire: r.commentaire };
+      return { id: r.id, sejour: r.sejour, espace: r.espace, arrivee: r.arrivee,
+               depart: r.depart, personnes: r.personnes, famille: r.famille,
+               commentaire: r.commentaire };
     });
   return {
     ok: true,
     config: {
-      titre: p.titre,
-      tarif: p.tarif,
+      titre: p.titre, tarif: p.tarif,
+      paiement: { titulaire: p.titulaire, iban: p.iban, bic: p.bic },
       espaces: [
         { id: 'Appartement', nom: 'Appartement', capacite: p.capAppart,
           detail: '2 lits doubles + 1 canapé' },
@@ -119,103 +124,82 @@ function publicData_() {
   };
 }
 
-function add_(b) {
-  var r = validate_(b, null);
+/**
+ * Crée ou modifie un séjour : mêmes dates, même famille, une ligne par espace.
+ * body = { sejour?, arrivee, depart, famille, commentaire,
+ *          items: [{ espace, personnes }] }
+ */
+function save_(b) {
+  var v = validate_(b);
   var sh = sheet_();
-  var id = 'R' + new Date().getTime().toString(36).toUpperCase();
-  var code = genCode_(4);
   var now = Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyy-MM-dd HH:mm');
-  sh.appendRow([id, now, r.espace, r.arrivee, r.depart, r.personnes,
-                r.famille, r.commentaire, code, 'confirmée', '']);
-  return { saved: { id: id, code: code } };
-}
+  var sejour = b.sejour ? String(b.sejour) : 'S' + new Date().getTime().toString(36).toUpperCase();
+  var existing = b.sejour ? readAll_().filter(function (r) {
+    return r.sejour === sejour && r.statut !== 'annulée';
+  }) : [];
+  if (b.sejour && !existing.length) throw new Error('Séjour introuvable (il a peut-être été annulé).');
 
-function update_(b) {
-  var row = findRow_(b.id);
-  authorize_(row, b.code);
-  var r = validate_(b, b.id);
-  var sh = sheet_();
-  var now = Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyy-MM-dd HH:mm');
-  sh.getRange(row.rowIndex, 3, 1, 6).setValues([[r.espace, r.arrivee, r.depart,
-      r.personnes, r.famille, r.commentaire]]);
-  sh.getRange(row.rowIndex, 11).setValue(now);
-  return { saved: { id: b.id } };
+  var byEspace = {};
+  existing.forEach(function (r) { byEspace[r.espace] = r; });
+  var kept = {};
+  v.items.forEach(function (it, i) {
+    var row = byEspace[it.espace];
+    if (row) {
+      sh.getRange(row.rowIndex, 3, 1, 6).setValues([[it.espace, v.arrivee, v.depart,
+          it.personnes, v.famille, v.commentaire]]);
+      sh.getRange(row.rowIndex, 11).setValue(now);
+      kept[it.espace] = 1;
+    } else {
+      var id = 'R' + (new Date().getTime() + i).toString(36).toUpperCase();
+      sh.appendRow([id, now, it.espace, v.arrivee, v.depart, it.personnes,
+                    v.famille, v.commentaire, '', 'confirmée', '', sejour]);
+    }
+  });
+  existing.forEach(function (r) {
+    if (!kept[r.espace]) sh.getRange(r.rowIndex, 10, 1, 2).setValues([['annulée', now]]);
+  });
+  return { saved: { sejour: sejour } };
 }
 
 function cancel_(b) {
-  var row = findRow_(b.id);
-  authorize_(row, b.code);
+  var sejour = String(b.sejour || '');
+  var rows = readAll_().filter(function (r) { return r.sejour === sejour && r.statut !== 'annulée'; });
+  if (!rows.length) throw new Error('Séjour introuvable.');
   var sh = sheet_();
   var now = Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyy-MM-dd HH:mm');
-  sh.getRange(row.rowIndex, 10, 1, 2).setValues([['annulée', now]]);
-  return { cancelled: b.id };
+  rows.forEach(function (r) { sh.getRange(r.rowIndex, 10, 1, 2).setValues([['annulée', now]]); });
+  return { cancelled: sejour };
 }
 
-function checkCode_(b) {
-  var row = findRow_(b.id);
-  authorize_(row, b.code);
-  return { codeOk: true };
-}
-
-/* ------------------------------------------------------------------ */
-function validate_(b, ignoreId) {
-  var p = getParams_();
-  var espace = String(b.espace || '');
-  var cap = espace === 'Appartement' ? p.capAppart
-          : espace === 'Bibliothèque' ? p.capBiblio : 0;
-  if (!cap) throw new Error('Choisissez un espace (Appartement ou Bibliothèque).');
+function validate_(b) {
   var arrivee = String(b.arrivee || ''), depart = String(b.depart || '');
   var re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(arrivee) || !re.test(depart)) throw new Error('Dates invalides.');
   if (depart <= arrivee) throw new Error('La date de départ doit être après la date d\'arrivée.');
-  if (nights_(arrivee, depart) > 90) throw new Error('Séjour trop long (90 nuits maximum).');
-  var personnes = parseInt(b.personnes, 10);
-  if (!(personnes >= 1)) throw new Error('Indiquez le nombre de personnes.');
+  if (nights_(arrivee, depart) > 120) throw new Error('Séjour trop long (120 nuits maximum).');
   var famille = String(b.famille || '').trim().slice(0, 120);
   if (!famille) throw new Error('Indiquez le nom de la famille ou du responsable.');
   var commentaire = String(b.commentaire || '').trim().slice(0, 500);
-
-  // Contrôle de capacité, nuit par nuit
-  var others = readAll_().filter(function (r) {
-    return r.statut !== 'annulée' && r.espace === espace && r.id !== ignoreId;
+  var seen = {}, items = [];
+  (b.items || []).forEach(function (it) {
+    var e = String(it.espace || '');
+    if (e !== 'Appartement' && e !== 'Bibliothèque') throw new Error('Espace inconnu.');
+    if (seen[e]) return; seen[e] = 1;
+    var p = parseInt(it.personnes, 10);
+    if (!(p >= 1 && p <= 50)) throw new Error('Indiquez le nombre de personnes pour « ' + e + ' ».');
+    items.push({ espace: e, personnes: p });
   });
-  var d = arrivee;
-  while (d < depart) {
-    var used = 0;
-    for (var i = 0; i < others.length; i++) {
-      if (others[i].arrivee <= d && d < others[i].depart) used += others[i].personnes;
-    }
-    if (used + personnes > cap) {
-      throw new Error('Plus assez de place dans « ' + espace + ' » la nuit du ' +
-        frDate_(d) + ' : ' + Math.max(cap - used, 0) + ' place(s) libre(s) sur ' + cap + '.');
-    }
-    d = addDays_(d, 1);
-  }
-  return { espace: espace, arrivee: arrivee, depart: depart, personnes: personnes,
-           famille: famille, commentaire: commentaire };
+  if (!items.length) throw new Error('Choisissez au moins un espace.');
+  // Pas de refus en cas de dépassement : la page affiche une alerte.
+  return { arrivee: arrivee, depart: depart, famille: famille, commentaire: commentaire, items: items };
 }
 
-function authorize_(row, code) {
-  code = String(code || '').trim().toUpperCase();
-  var admin = String(getParams_().adminCode || '').trim().toUpperCase();
-  if (!code || (code !== String(row.code).toUpperCase() && code !== admin)) {
-    throw new Error('Code de modification incorrect.');
-  }
-}
-
-function findRow_(id) {
-  var all = readAll_();
-  for (var i = 0; i < all.length; i++) {
-    if (all[i].id === id && all[i].statut !== 'annulée') return all[i];
-  }
-  throw new Error('Réservation introuvable.');
-}
-
+/* ------------------------------------------------------------------ */
 function readAll_() {
   var sh = sheet_();
   var n = sh.getLastRow();
   if (n < 2) return [];
-  var vals = sh.getRange(2, 1, n - 1, 10).getValues();
+  var vals = sh.getRange(2, 1, n - 1, NCOL).getValues();
   var out = [];
   for (var i = 0; i < vals.length; i++) {
     var v = vals[i];
@@ -224,28 +208,33 @@ function readAll_() {
       rowIndex: i + 2, id: String(v[0]), espace: String(v[2]),
       arrivee: isoDate_(v[3]), depart: isoDate_(v[4]),
       personnes: parseInt(v[5], 10) || 0, famille: String(v[6]),
-      commentaire: String(v[7]), code: String(v[8]), statut: String(v[9])
+      commentaire: String(v[7]), statut: String(v[9]),
+      sejour: String(v[11] || v[0])
     });
   }
   return out;
 }
 
 function getParams_() {
-  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var sh = ss.getSheetByName(SHEET_PARAMS);
+  var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(SHEET_PARAMS);
   var map = {};
   if (sh && sh.getLastRow() > 1) {
     sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
       map[String(r[0]).trim()] = r[1];
     });
   }
-  function num(k, d) { var x = parseFloat(String(map[k]).replace(',', '.')); return isNaN(x) ? d : x; }
+  var def = {};
+  DEFAULT_PARAMS.forEach(function (r) { def[r[0]] = r[1]; });
+  function val(k) { return (map[k] === undefined || map[k] === '') ? def[k] : map[k]; }
+  function num(k) { var x = parseFloat(String(val(k)).replace(',', '.')); return isNaN(x) ? def[k] : x; }
   return {
-    capAppart: num('Capacité Appartement', 6),
-    capBiblio: num('Capacité Bibliothèque', 8),
-    tarif: num('Tarif par nuit et par personne (€)', 5),
-    adminCode: map['Code administrateur'] || '',
-    titre: map['Nom affiché'] || 'Evian — planning de la maison'
+    capAppart: num('Capacité Appartement'),
+    capBiblio: num('Capacité Bibliothèque'),
+    tarif: num('Tarif par nuit et par personne (€)'),
+    titre: String(val('Nom affiché')),
+    titulaire: String(val('Titulaire du compte')),
+    iban: String(val('IBAN')),
+    bic: String(val('BIC'))
   };
 }
 
@@ -255,27 +244,15 @@ function sheet_() {
   return sh;
 }
 
-/* ------------------------------------------------------------------ */
 function isoDate_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Paris', 'yyyy-MM-dd');
   var s = String(v).trim();
-  var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // 15/07/2027
+  var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
   return s;
 }
-function addDays_(iso, n) {
-  var d = new Date(iso + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 function nights_(a, b) {
   return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
-}
-function frDate_(iso) { var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
-function genCode_(n) {
-  var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = '';
-  for (var i = 0; i < n; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
-  return s;
 }
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o))
