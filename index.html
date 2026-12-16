@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evian — planning de la maison</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4e79">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+<style>
+:root{
+  --bg:#f4f6f8; --card:#fff; --ink:#1d2733; --muted:#66727f; --line:#e2e7ec;
+  --brand:#1f4e79; --appart:#2f6fb3; --appart-soft:#e3eefa; --biblio:#2e8b57; --biblio-soft:#e2f3e9;
+  --free:#e6f4ea; --some:#fff3d6; --full:#fde2e1; --fulltxt:#b3261e; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--brand);color:#fff;padding:18px 16px 14px}
+header h1{margin:0;font-size:1.25rem}
+header p{margin:4px 0 0;opacity:.85;font-size:.9rem}
+main{max-width:860px;margin:0 auto;padding:12px 12px 110px}
+.banner{background:#fff3d6;border:1px solid #f0d58c;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:.9rem}
+.banner.err{background:#fde2e1;border-color:#f3b3ae}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin:2px 2px 10px}
+.legend b{color:var(--ink)}
+.chip{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;font-weight:700;font-size:.78rem;text-align:center;color:#fff}
+.chip.A{background:var(--appart)} .chip.B{background:var(--biblio)}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:0 1px 3px rgba(0,0,0,.06);padding:12px}
+.monthbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.monthbar h2{margin:0;font-size:1.15rem;text-transform:capitalize}
+.navbtn{border:1px solid var(--line);background:#fff;border-radius:10px;width:42px;height:38px;font-size:1.2rem;cursor:pointer}
+.today-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 10px;height:38px;cursor:pointer;font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{text-align:center;font-size:.75rem;color:var(--muted);padding:2px 0;text-transform:uppercase}
+.day{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:9px;min-height:66px;padding:3px;cursor:pointer;background:#fff;display:flex;flex-direction:column;gap:2px;text-align:left}
+.day.out{visibility:hidden}
+.day.past{opacity:.5}
+.day.sel{outline:2.5px solid var(--brand);outline-offset:-1px}
+.day .n{font-size:.8rem;font-weight:700;padding-left:2px}
+.day.today .n{color:#fff;background:var(--brand);border-radius:6px;padding:0 5px;align-self:flex-start}
+.slot{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;border-radius:5px;padding:0 4px;line-height:1.35}
+.slot .k{font-weight:700}
+.slot.free{background:var(--free)} .slot.some{background:var(--some)} .slot.full{background:var(--full);color:var(--fulltxt)}
+@media (min-width:600px){ .day{min-height:84px} .slot{font-size:.8rem} }
+.daypanel{margin-top:12px}
+.daypanel h3{margin:0 0 8px;font-size:1rem}
+.space{border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.space.A{background:var(--appart-soft)} .space.B{background:var(--biblio-soft)}
+.space .top{display:flex;justify-content:space-between;font-weight:700}
+.space ul{margin:6px 0 0;padding-left:18px}
+.space li{margin:2px 0}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+h2.section{font-size:1.05rem;margin:18px 4px 8px}
+.stay{display:flex;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05);border-left:6px solid var(--appart)}
+.stay.B{border-left-color:var(--biblio)}
+.stay .body{flex:1;min-width:0}
+.stay .fam{font-weight:700}
+.stay .meta{font-size:.85rem;color:var(--muted)}
+.stay .com{font-size:.9rem;margin-top:3px;white-space:pre-wrap;word-wrap:break-word}
+.stay .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.amount{font-weight:700;white-space:nowrap}
+.linkbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:.85rem;cursor:pointer}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--brand);color:#fff;border:0;border-radius:999px;padding:14px 26px;font-size:1.05rem;font-weight:700;box-shadow:0 6px 18px rgba(31,78,121,.35);cursor:pointer;z-index:5}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,30,40,.45)}
+.dlg{padding:16px}
+.dlg h2{margin:0 0 12px;font-size:1.15rem}
+label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=date],input[type=number],textarea{width:100%;border:1px solid #cdd5dd;border-radius:10px;padding:10px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;min-height:44px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px;cursor:pointer;text-align:left}
+.seg button small{display:block;color:var(--muted);font-size:.75rem}
+.seg button.on.A{border-color:var(--appart);background:var(--appart-soft)}
+.seg button.on.B{border-color:var(--biblio);background:var(--biblio-soft)}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:44px;height:44px;border-radius:10px;border:1px solid #cdd5dd;background:#fff;font-size:1.3rem;cursor:pointer}
+.stepper input{text-align:center;width:80px}
+.summary{margin-top:12px;border-radius:10px;padding:10px;background:#f1f4f7;font-size:.92rem}
+.summary.bad{background:var(--full);color:var(--fulltxt)}
+.summary.good{background:var(--free)}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+.btn.primary{background:var(--brand);color:#fff}
+.btn.ghost{background:#eef1f4}
+.btn.danger{background:#fff;color:var(--fulltxt);border:1px solid #f3b3ae;margin-right:auto}
+.btn:disabled{opacity:.5;cursor:default}
+.code{font-size:1.8rem;letter-spacing:.2em;font-weight:800;text-align:center;background:#f1f4f7;border-radius:10px;padding:10px;margin:10px 0}
+.err{color:var(--fulltxt);font-size:.9rem;margin-top:8px}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Evian — planning de la maison</h1>
+  <p>Places libres chaque nuit, qui est là, et réservation en quelques clics.</p>
+</header>
+<main>
+  <div id="banner"></div>
+  <div class="legend">
+    <span><span class="chip A">A</span> <b>Appartement</b> <span id="capA"></span></span>
+    <span><span class="chip B">B</span> <b>Bibliothèque</b> <span id="capB"></span></span>
+    <span>Chiffre = places libres la nuit · <span class="slot full" style="display:inline">rouge</span> = complet</span>
+  </div>
+
+  <div class="card">
+    <div class="monthbar">
+      <button class="navbtn" id="prev" aria-label="Mois précédent">‹</button>
+      <h2 id="monthTitle"></h2>
+      <div style="display:flex;gap:6px">
+        <button class="today-btn" id="todayBtn">Aujourd'hui</button>
+        <button class="navbtn" id="next" aria-label="Mois suivant">›</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card daypanel" id="dayPanel"></div>
+
+  <h2 class="section" id="staysTitle">Séjours du mois</h2>
+  <div id="stays"></div>
+
+  <footer>Les réservations sont enregistrées dans la Google Sheet familiale. Pour toute correction, contactez Albert.</footer>
+</main>
+
+<button class="fab" id="fab">＋ Réserver</button>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var API = (window.EVIAN_API_URL || '').trim();
+var DEMO = !API;
+var state = {
+  config: { titre:'Evian — planning de la maison', tarif:5, espaces:[
+    {id:'Appartement', nom:'Appartement', capacite:6, detail:'2 lits doubles + 1 canapé'},
+    {id:'Bibliothèque', nom:'Bibliothèque', capacite:8, detail:'2 lits doubles + 4 lits simples (dernier étage)'}]},
+  reservations: [], loaded:false,
+  month: null, selected: null
+};
+var MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var MON_S=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+var DOWS=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+
+/* ---------- dates (chaînes AAAA-MM-JJ) ---------- */
+function pad(n){return (n<10?'0':'')+n}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2],12)}
+function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return iso(d)}
+function nights(a,b){return Math.round((parse(b)-parse(a))/864e5)}
+function todayIso(){return iso(new Date())}
+function fmtShort(s){var d=parse(s);return d.getDate()+' '+MON_S[d.getMonth()]}
+function fmtLong(s){var d=parse(s);return DOWS[(d.getDay()+6)%7]+' '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function eur(n){return (Math.round(n*100)/100).toLocaleString('fr-FR')+' €'}
+function key(id){return id==='Appartement'?'A':'B'}
+function space(id){return state.config.espaces.filter(function(e){return e.id===id})[0]}
+
+/* ---------- occupation ---------- */
+function present(night, espace, ignoreId){
+  return state.reservations.filter(function(r){
+    return (!espace||r.espace===espace) && r.id!==ignoreId && r.arrivee<=night && night<r.depart;
+  });
+}
+function used(night, espace, ignoreId){
+  return present(night,espace,ignoreId).reduce(function(s,r){return s+(+r.personnes||0)},0);
+}
+function freeOn(night, espace, ignoreId){ return space(espace).capacite - used(night,espace,ignoreId); }
+
+/* ---------- API ---------- */
+function demoStore(){
+  try{var s=JSON.parse(localStorage.getItem('evian_demo')||'null');if(s)return s}catch(e){}
+  var t=todayIso(), y=parse(t).getFullYear(), m=parse(t).getMonth();
+  var base=iso(new Date(y,m,1,12));
+  var s=[{id:'D1',espace:'Appartement',arrivee:addDays(base,4),depart:addDays(base,10),personnes:4,famille:'Famille Vettese et Arnulf',commentaire:'Exemple : arrivée en fin de journée',code:'DEMO'},
+         {id:'D2',espace:'Appartement',arrivee:addDays(base,8),depart:addDays(base,12),personnes:2,famille:'Charles',commentaire:'',code:'DEMO'},
+         {id:'D3',espace:'Bibliothèque',arrivee:addDays(base,6),depart:addDays(base,9),personnes:5,famille:'Les cousins',commentaire:'Exemple de séjour dans la bibliothèque',code:'DEMO'}];
+  localStorage.setItem('evian_demo',JSON.stringify(s));return s;
+}
+function demoCall(body){
+  var all=demoStore(), res={};
+  if(body){
+    if(body.action!=='add'){
+      var r=all.filter(function(x){return x.id===body.id})[0];
+      if(!r) throw new Error('Réservation introuvable.');
+      if(String(body.code||'').toUpperCase()!==r.code) throw new Error('Code de modification incorrect (en démonstration : DEMO).');
+    }
+    if(body.action==='add'||body.action==='update'){
+      var saved=state.reservations; state.reservations=all;
+      var msg=checkCapacity(body.espace,body.arrivee,body.depart,+body.personnes,body.id);
+      state.reservations=saved; if(msg) throw new Error(msg);
+    }
+    if(body.action==='add'){var id='D'+Date.now(),code='DEMO';all.push({id:id,espace:body.espace,arrivee:body.arrivee,depart:body.depart,personnes:+body.personnes,famille:body.famille,commentaire:body.commentaire||'',code:code});res.saved={id:id,code:code}}
+    if(body.action==='update'){all.forEach(function(x){if(x.id===body.id){['espace','arrivee','depart','famille','commentaire'].forEach(function(k){x[k]=body[k]});x.personnes=+body.personnes}});res.saved={id:body.id}}
+    if(body.action==='cancel'){all=all.filter(function(x){return x.id!==body.id});res.cancelled=body.id}
+    if(body.action==='check'){res.codeOk=true}
+    localStorage.setItem('evian_demo',JSON.stringify(all));
+  }
+  res.ok=true;res.config=state.config;res.reservations=all.map(function(x){var c={};for(var k in x)if(k!=='code')c[k]=x[k];return c});
+  return Promise.resolve(res);
+}
+function call(body){
+  if(DEMO){ try{return demoCall(body)}catch(e){return Promise.reject(e)} }
+  var opts = body ? {method:'POST', body:JSON.stringify(body)} : {method:'GET'};
+  var url = body ? API : API + (API.indexOf('?')<0?'?':'&') + 't=' + Date.now();
+  return fetch(url, opts).then(function(r){return r.json()}).then(function(d){
+    if(!d.ok) throw new Error(d.error||'Erreur inconnue');
+    return d;
+  });
+}
+function apply(d){
+  if(d.config) state.config=d.config;
+  state.reservations=(d.reservations||[]).map(function(r){r.personnes=+r.personnes;return r});
+  state.loaded=true; render();
+}
+function load(){
+  return call(null).then(function(d){apply(d);setBanner()}).catch(function(e){
+    setBanner('Impossible de charger le planning ('+esc(e.message)+'). Vérifiez votre connexion puis rechargez la page.',true);
+  });
+}
+
+/* ---------- codes de modification mémorisés sur l'appareil ---------- */
+function codes(){try{return JSON.parse(localStorage.getItem('evian_codes')||'{}')}catch(e){return {}}}
+function rememberCode(id,c){var o=codes();o[id]=c;localStorage.setItem('evian_codes',JSON.stringify(o))}
+
+/* ---------- rendu ---------- */
+function setBanner(msg,isErr){
+  var b=document.getElementById('banner');
+  if(msg){b.innerHTML='<div class="banner'+(isErr?' err':'')+'">'+msg+'</div>';return}
+  b.innerHTML = DEMO ? '<div class="banner"><b>Mode démonstration.</b> Les réservations faites ici restent sur cet appareil et ne sont pas partagées. Le planning familial sera branché dans un instant.</div>' : '';
+}
+function render(){
+  var c=state.config;
+  document.getElementById('title').textContent=c.titre||'Evian';
+  document.title=c.titre||'Evian';
+  document.getElementById('capA').textContent='('+space('Appartement').capacite+' places)';
+  document.getElementById('capB').textContent='('+space('Bibliothèque').capacite+' places)';
+  renderGrid(); renderDay(); renderStays();
+}
+function cls(free,cap){return free<=0?'full':(free<cap?'some':'free')}
+function renderGrid(){
+  var m=state.month, y=m.getFullYear(), mo=m.getMonth();
+  document.getElementById('monthTitle').textContent=MONTHS[mo]+' '+y;
+  var first=new Date(y,mo,1,12), lead=(first.getDay()+6)%7, dim=new Date(y,mo+1,0).getDate();
+  var t=todayIso(), h='';
+  ['lun','mar','mer','jeu','ven','sam','dim'].forEach(function(d){h+='<div class="dow">'+d+'</div>'});
+  for(var i=0;i<lead;i++) h+='<div class="day out"></div>';
+  for(var d=1;d<=dim;d++){
+    var s=iso(new Date(y,mo,d,12)), cl='day';
+    if(s<t) cl+=' past'; if(s===t) cl+=' today'; if(s===state.selected) cl+=' sel';
+    h+='<button class="'+cl+'" data-d="'+s+'" aria-label="'+fmtLong(s)+'"><span class="n">'+d+'</span>';
+    state.config.espaces.forEach(function(e){
+      var f=freeOn(s,e.id);
+      h+='<span class="slot '+cls(f,e.capacite)+'"><span class="k">'+key(e.id)+'</span><span>'+(f<=0?'0':f)+'</span></span>';
+    });
+    h+='</button>';
+  }
+  var g=document.getElementById('grid'); g.innerHTML=h;
+  Array.prototype.forEach.call(g.querySelectorAll('.day[data-d]'),function(el){
+    el.onclick=function(){state.selected=el.getAttribute('data-d');renderGrid();renderDay();
+      document.getElementById('dayPanel').scrollIntoView({behavior:'smooth',block:'nearest'})};
+  });
+}
+function renderDay(){
+  var s=state.selected||todayIso(), h='<h3>Nuit du '+fmtLong(s)+'</h3>';
+  state.config.espaces.forEach(function(e){
+    var p=present(s,e.id), f=e.capacite-used(s,e.id);
+    h+='<div class="space '+key(e.id)+'"><div class="top"><span>'+esc(e.nom)+'</span><span>'+(f<=0?'complet':f+' place'+(f>1?'s':'')+' libre'+(f>1?'s':'')+' sur '+e.capacite)+'</span></div>';
+    if(p.length){h+='<ul>';p.forEach(function(r){h+='<li><b>'+esc(r.famille)+'</b> · '+r.personnes+' pers. <span class="muted small">('+fmtShort(r.arrivee)+' → '+fmtShort(r.depart)+')</span>'+(r.commentaire?'<br><span class="small">'+esc(r.commentaire)+'</span>':'')+'</li>'});h+='</ul>'}
+    else h+='<div class="small muted">Personne pour l\'instant.</div>';
+    h+='</div>';
+  });
+  h+='<div class="actions" style="margin-top:6px"><button class="btn primary" id="bookDay">Réserver à partir de cette date</button></div>';
+  var el=document.getElementById('dayPanel'); el.innerHTML=h;
+  document.getElementById('bookDay').onclick=function(){openForm(null,s)};
+}
+function renderStays(){
+  var m=state.month, y=m.getFullYear(), mo=m.getMonth();
+  var start=iso(new Date(y,mo,1,12)), end=iso(new Date(y,mo+1,1,12));
+  var list=state.reservations.filter(function(r){return r.arrivee<end && r.depart>start})
+    .sort(function(a,b){return a.arrivee<b.arrivee?-1:a.arrivee>b.arrivee?1:(a.espace<b.espace?-1:1)});
+  document.getElementById('staysTitle').textContent='Séjours en '+MONTHS[mo]+' '+y+' ('+list.length+')';
+  var mine=codes(), tarif=+state.config.tarif||0;
+  var h=list.length?'':'<div class="card small muted">Aucun séjour prévu ce mois-ci.</div>';
+  list.forEach(function(r){
+    var n=nights(r.arrivee,r.depart);
+    h+='<div class="stay '+key(r.espace)+'"><div class="body"><div class="fam">'+esc(r.famille)+'</div>'+
+      '<div class="meta">'+fmtShort(r.arrivee)+' → '+fmtShort(r.depart)+' · '+n+' nuit'+(n>1?'s':'')+' · '+r.personnes+' pers. · '+esc(r.espace)+'</div>'+
+      (r.commentaire?'<div class="com">'+esc(r.commentaire)+'</div>':'')+'</div>'+
+      '<div class="right"><span class="amount" title="'+n+' nuits × '+r.personnes+' pers. × '+tarif+' €">'+eur(n*r.personnes*tarif)+'</span>'+
+      '<button class="linkbtn" data-id="'+esc(r.id)+'">'+(mine[r.id]?'Modifier':'Modifier')+'</button></div></div>';
+  });
+  var el=document.getElementById('stays'); el.innerHTML=h;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-id]'),function(b){
+    b.onclick=function(){var id=b.getAttribute('data-id');openForm(state.reservations.filter(function(r){return r.id===id})[0])};
+  });
+}
+
+/* ---------- formulaire ---------- */
+function checkCapacity(espace,a,b,p,ignoreId){
+  if(!a||!b) return 'Choisissez les dates.';
+  if(b<=a) return 'La date de départ doit être après la date d\'arrivée.';
+  if(!(p>=1)) return 'Indiquez le nombre de personnes.';
+  var e=space(espace);
+  for(var d=a; d<b; d=addDays(d,1)){
+    var f=e.capacite-used(d,espace,ignoreId);
+    if(p>f) return 'Pas assez de place dans « '+e.nom+' » la nuit du '+fmtLong(d)+' : '+Math.max(f,0)+' place'+(f>1?'s':'')+' libre'+(f>1?'s':'')+' sur '+e.capacite+'.';
+  }
+  return '';
+}
+var dlg=document.getElementById('dlg'), body=document.getElementById('dlgBody');
+function close(){ if(dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+function show(){ if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open',''); }
+dlg.addEventListener('click',function(e){ if(e.target===dlg) close(); });
+
+function openForm(r, startDate){
+  var edit=!!r, f={
+    espace: r?r.espace:'Appartement',
+    arrivee: r?r.arrivee:(startDate||''),
+    depart: r?r.depart:(startDate?addDays(startDate,7):''),
+    personnes: r?r.personnes:2,
+    famille: r?r.famille:(localStorage.getItem('evian_nom')||''),
+    commentaire: r?r.commentaire:'',
+    code: r?(codes()[r.id]||''):''
+  };
+  var h='<h2>'+(edit?'Modifier la réservation':'Nouvelle réservation')+'</h2>'+
+    '<label>Espace</label><div class="seg" id="seg">'+state.config.espaces.map(function(e){
+      return '<button type="button" class="'+key(e.id)+'" data-e="'+esc(e.id)+'"><b>'+esc(e.nom)+'</b><small>'+e.capacite+' places · '+esc(e.detail||'')+'</small></button>'}).join('')+'</div>'+
+    '<div class="row2"><div><label for="fa">Arrivée</label><input type="date" id="fa"></div><div><label for="fd">Départ</label><input type="date" id="fd"></div></div>'+
+    '<label for="fp">Nombre de personnes</label><div class="stepper"><button type="button" id="pm">−</button><input type="number" id="fp" min="1" max="20" inputmode="numeric"><button type="button" id="pp">+</button></div>'+
+    '<label for="ff">Famille / responsable</label><input type="text" id="ff" maxlength="120" placeholder="ex. Famille Vettese et Arnulf" autocomplete="name">'+
+    '<label for="fc">Commentaire <span class="muted">(facultatif)</span></label><textarea id="fc" maxlength="500" placeholder="ex. 2 adultes + 3 enfants, arrivée tard le soir"></textarea>'+
+    (edit?'<label for="fk">Code de modification</label><input type="text" id="fk" autocomplete="off" autocapitalize="characters" placeholder="Le code reçu lors de la réservation">':'')+
+    '<div class="summary" id="sum"></div><div class="err" id="ferr"></div>'+
+    '<div class="actions">'+(edit?'<button class="btn danger" id="fdel">Annuler le séjour</button>':'')+
+    '<button class="btn ghost" id="fx">Fermer</button><button class="btn primary" id="fok">'+(edit?'Enregistrer':'Réserver')+'</button></div>';
+  body.innerHTML=h;
+  var $=function(id){return document.getElementById(id)};
+  $('fa').value=f.arrivee; $('fd').value=f.depart; $('fp').value=f.personnes; $('ff').value=f.famille; $('fc').value=f.commentaire;
+  if(edit) $('fk').value=f.code;
+  function seg(){Array.prototype.forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-e')===f.espace)})}
+  Array.prototype.forEach.call($('seg').children,function(b){b.onclick=function(){f.espace=b.getAttribute('data-e');seg();upd()}});
+  seg();
+  function read(){f.arrivee=$('fa').value;f.depart=$('fd').value;f.personnes=parseInt($('fp').value,10)||0;f.famille=$('ff').value.trim();f.commentaire=$('fc').value.trim();if(edit)f.code=$('fk').value.trim()}
+  function upd(){
+    read();
+    if(f.arrivee && (!f.depart || f.depart<=f.arrivee) && document.activeElement!==$('fd')){ f.depart=addDays(f.arrivee,1); $('fd').value=f.depart; }
+    var msg=checkCapacity(f.espace,f.arrivee,f.depart,f.personnes,edit?r.id:null), s=$('sum');
+    if(msg){s.className='summary bad';s.textContent=msg;$('fok').disabled=true;return}
+    var n=nights(f.arrivee,f.depart), t=+state.config.tarif||0, e=space(f.espace), minFree=e.capacite;
+    for(var d=f.arrivee;d<f.depart;d=addDays(d,1)) minFree=Math.min(minFree,e.capacite-used(d,f.espace,edit?r.id:null));
+    var others={}; for(var d2=f.arrivee;d2<f.depart;d2=addDays(d2,1)) present(d2,f.espace,edit?r.id:null).forEach(function(x){others[x.famille]=1});
+    var who=Object.keys(others);
+    s.className='summary good';
+    s.innerHTML='✅ C\'est possible. '+n+' nuit'+(n>1?'s':'')+' × '+f.personnes+' pers. × '+t+' € = <b>'+eur(n*f.personnes*t)+'</b><br>'+
+      '<span class="small">Il restera au moins '+(minFree-f.personnes)+' place(s) libre(s) dans « '+esc(e.nom)+' ».'+(who.length?' Vous y serez avec : '+who.map(esc).join(', ')+'.':' Personne d\'autre n\'y est prévu.')+'</span>';
+    $('fok').disabled=false;
+  }
+  ['fa','fd','fp'].forEach(function(id){$(id).addEventListener('input',upd);$(id).addEventListener('change',upd)});
+  $('pm').onclick=function(){$('fp').value=Math.max(1,(parseInt($('fp').value,10)||1)-1);upd()};
+  $('pp').onclick=function(){$('fp').value=(parseInt($('fp').value,10)||0)+1;upd()};
+  $('fx').onclick=close;
+  function busy(btn,on,label){btn.disabled=on;btn.innerHTML=on?'<span class="spinner"></span>':label}
+  $('fok').onclick=function(){
+    read(); $('ferr').textContent='';
+    if(!f.famille){$('ferr').textContent='Indiquez le nom de la famille ou du responsable.';return}
+    if(edit && !f.code){$('ferr').textContent='Indiquez le code de modification.';return}
+    var lbl=$('fok').textContent; busy($('fok'),true);
+    var payload={action:edit?'update':'add',id:edit?r.id:undefined,code:f.code,espace:f.espace,arrivee:f.arrivee,depart:f.depart,personnes:f.personnes,famille:f.famille,commentaire:f.commentaire};
+    call(payload).then(function(d){
+      localStorage.setItem('evian_nom',f.famille);
+      if(edit) rememberCode(r.id,f.code);
+      apply(d);
+      if(edit){close();toast('Réservation modifiée.');return}
+      rememberCode(d.saved.id,d.saved.code);
+      body.innerHTML='<h2>Réservation enregistrée 🎉</h2><p>'+esc(f.famille)+' · '+esc(f.espace)+'<br>'+fmtLong(f.arrivee)+' → '+fmtLong(f.depart)+'</p>'+
+        '<p>Votre <b>code de modification</b> (à garder, il sert pour modifier ou annuler) :</p><div class="code">'+esc(d.saved.code)+'</div>'+
+        '<p class="small muted">Sur cet appareil, il est déjà mémorisé.</p><div class="actions"><button class="btn primary" id="fx2">OK</button></div>';
+      document.getElementById('fx2').onclick=close;
+      state.month=new Date(parse(f.arrivee).getFullYear(),parse(f.arrivee).getMonth(),1,12); state.selected=f.arrivee; render();
+    }).catch(function(e){busy($('fok'),false,lbl);$('ferr').textContent=e.message;load()});
+  };
+  if(edit) $('fdel').onclick=function(){
+    read(); $('ferr').textContent='';
+    if(!f.code){$('ferr').textContent='Indiquez le code de modification.';return}
+    if($('fdel').getAttribute('data-sure')!=='1'){$('fdel').setAttribute('data-sure','1');$('fdel').textContent='Confirmer l\'annulation ?';return}
+    busy($('fdel'),true);
+    call({action:'cancel',id:r.id,code:f.code}).then(function(d){apply(d);close();toast('Séjour annulé.')})
+      .catch(function(e){busy($('fdel'),false,'Annuler le séjour');$('fdel').removeAttribute('data-sure');$('ferr').textContent=e.message});
+  };
+  show(); upd();
+}
+function toast(msg){setBanner('✅ '+esc(msg));setTimeout(function(){setBanner()},4000)}
+
+/* ---------- démarrage ---------- */
+var t=parse(todayIso()); state.month=new Date(t.getFullYear(),t.getMonth(),1,12); state.selected=todayIso();
+document.getElementById('prev').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1,12);render()};
+document.getElementById('next').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1,12);render()};
+document.getElementById('todayBtn').onclick=function(){var t=parse(todayIso());state.month=new Date(t.getFullYear(),t.getMonth(),1,12);state.selected=todayIso();render()};
+document.getElementById('fab').onclick=function(){openForm(null,state.selected&&state.selected>=todayIso()?state.selected:todayIso())};
+document.addEventListener('visibilitychange',function(){if(!document.hidden && !dlg.open) load()});
+setBanner(); render(); load();
+})();
+</script>
+</body>
+</html>
