@@ -47,14 +47,12 @@ main{max-width:900px;margin:0 auto;padding:12px 10px 110px}
 .bar.s{border-top-left-radius:8px;border-bottom-left-radius:8px}
 .bar.e{border-top-right-radius:8px;border-bottom-right-radius:8px}
 .bar.cont-l{opacity:.92}
-.nline{z-index:1;margin:2px 1px 0;height:15px;line-height:15px;font-size:.66rem;font-weight:700;text-align:center;border-radius:8px;white-space:nowrap;overflow:hidden;cursor:pointer}
-.nline.A{background:var(--A-soft);color:var(--A);box-shadow:inset 0 -2px 0 var(--A)}
-.nline.B{background:var(--B-soft);color:var(--B);box-shadow:inset 0 -2px 0 var(--B)}
-.nline.some{font-weight:800}
-.nline.full,.nline.over{background:var(--full);color:var(--red);box-shadow:inset 0 -2px 0 var(--red)}
-.nline.over{outline:1.5px solid var(--red);outline-offset:-1.5px}
-.nline.cut{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
-@media (min-width:600px){ .nline{font-size:.75rem;height:17px;line-height:17px} }
+.nline{z-index:1;margin:1px 3px 0;height:13px;line-height:11px;font-size:.6rem;font-weight:500;text-align:center;white-space:nowrap;overflow:hidden;cursor:pointer;opacity:.85}
+.nline.A{color:var(--A);border-bottom:2px solid var(--A)}
+.nline.B{color:var(--B);border-bottom:2px solid var(--B)}
+.nline.full,.nline.over{color:var(--red);border-bottom-color:var(--red);font-weight:700;opacity:1}
+.nline.cut{margin-right:0}
+@media (min-width:600px){ .nline{font-size:.68rem;height:15px;line-height:13px} }
 .night{z-index:1;display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:2px;cursor:pointer}
 .nchip{font-size:.66rem;font-weight:700;border-radius:4px;padding:0 3px;line-height:1.35;white-space:nowrap}
 .nchip.free{background:var(--free);color:#1e6b3a} .nchip.some{background:var(--some);color:#7a5a00} .nchip.full,.nchip.over{background:var(--full);color:var(--red)}
@@ -132,7 +130,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
   <div id="banner"></div>
   <div class="help">
     <span><span class="chip A">A</span> <b>Appartement</b> <span id="capA"></span> &nbsp; <span class="chip B">B</span> <b>Bibliothèque</b> <span id="capB"></span></span>
-    <span>Chaque barre va de l'après-midi du jour d'arrivée au matin du jour de départ. Les lignes <span class='chip A'>A</span> et <span class='chip B'>B</span> en bas de chaque semaine représentent les <b>nuitées</b>, du milieu d'un jour au milieu du suivant, avec le nombre de places libres (rouge : complet ou lits en trop).</span>
+    <span>Chaque barre va de l'après-midi du jour d'arrivée au matin du jour de départ. Les fines lignes en bas de chaque semaine (bleue = Appartement, verte = Bibliothèque) représentent les <b>nuitées</b>, du milieu d'un jour au milieu du suivant, avec le nombre de places libres (rouge : complet ou lits en trop).</span>
   </div>
 
   <div class="card">
@@ -160,7 +158,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script src="qrcode.js"></script>
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script>
 (function(){
 'use strict';
@@ -277,7 +275,7 @@ function renderCal(){
       for(i=0;i<7;i++){d=addDays(ws,i);
         var s2=2*i+2,e2=Math.min(s2+2,15),f=e.capacite-used(d,e.id);
         var cl='nline '+key(e.id)+(f<0?' over':f===0?' full':f<e.capacite?' some':'');
-        var txt=(i<6?key(e.id)+' ':'')+(f<0?'−'+(-f):f);
+        var txt=(f<0?'−'+(-f):f);
         h+='<div class="'+cl+(i===6?' cut':'')+'" data-d="'+d+'" style="grid-row:'+(nrow+k)+';grid-column:'+s2+'/'+e2+'" title="'+esc(e.nom)+', '+nightLabel(d)+' : '+(f<0?(-f)+' personne(s) de trop':f+' place(s) libre(s) sur '+e.capacite)+'">'+txt+'</div>';
       }
     });
