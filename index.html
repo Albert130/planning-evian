@@ -116,6 +116,8 @@ textarea{min-height:70px;resize:vertical}
 .pay{background:#f1f4f7;border-radius:12px;padding:12px;margin-top:10px}
 .pay .big{font-size:1.5rem;font-weight:800}
 .pay dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0 0;font-size:.9rem}
+.paycode{margin-top:10px;background:#fff;border:2px dashed var(--brand);border-radius:10px;padding:8px 10px;text-align:center}
+.paycode b{font-size:1.3rem;letter-spacing:.08em}
 .pay dt{color:var(--muted)} .pay dd{margin:0;font-weight:600;word-break:break-word}
 .qr{display:flex;flex-direction:column;align-items:center;margin-top:10px}
 .qr img{width:200px;height:200px;image-rendering:pixelated;background:#fff;padding:6px;border-radius:8px}
@@ -184,7 +186,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script src="qrcode.js"></script>
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script>
 (function(){
 'use strict';
@@ -352,7 +354,7 @@ function stayCard(s){
     (s.contact?'<div class="contact">📞 '+esc(s.contact)+'</div>':'')+
     (s.commentaire?'<div class="com">'+esc(s.commentaire)+'</div>':'')+'</div>'+
     '<div class="right"><span class="amount">'+eur(amountOf(s))+'</span>'+
-    (s.paye?'<span class="badge paid">✓ payé</span>':'<span class="badge due">à régler</span>')+
+    (s.paye?'<span class="badge paid">✓ payé</span>':'<span class="badge due">à régler · '+payCode(s.sejour)+'</span>')+
     (s.paye?'':'<button class="linkbtn" data-pay="'+esc(s.sejour)+'">Payer</button>')+
     '<button class="linkbtn" data-cal="'+esc(s.sejour)+'">📅 Agenda</button>'+
     '<button class="linkbtn" data-edit="'+esc(s.sejour)+'">Modifier</button></div></div>';
@@ -407,12 +409,13 @@ function openAgenda(s){
 
 /* ---------- paiement : RIB + QR code de virement (norme EPC) ---------- */
 function ascii(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 \/\-?:().,'+]/g,' ').replace(/\s+/g,' ').trim()}
-function reference(s){var a=parse(s.arrivee),b=parse(s.depart);return ('EVIAN '+ascii(s.famille)+' '+pad(a.getDate())+'/'+pad(a.getMonth()+1)+'-'+pad(b.getDate())+'/'+pad(b.getMonth()+1)+'/'+b.getFullYear()).slice(0,140)}
+function payCode(id){var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',h=2166136261;id=String(id);for(var i=0;i<id.length;i++){h^=id.charCodeAt(i);h=Math.imul(h,16777619)>>>0}var c='';for(var j=0;j<5;j++){c+=A.charAt(h%32);h=Math.floor(h/32)}return 'EV'+c}
+function reference(s){var a=parse(s.arrivee),b=parse(s.depart);return (payCode(s.sejour)+' EVIAN '+ascii(s.famille)+' '+pad(a.getDate())+'/'+pad(a.getMonth()+1)+'-'+pad(b.getDate())+'/'+pad(b.getMonth()+1)+'/'+b.getFullYear()).slice(0,140)}
 function qrData(p,amount,ref){return ['BCD','002','1','SCT',(p.bic||'').replace(/\s/g,''),ascii(p.titulaire).slice(0,70),(p.iban||'').replace(/\s/g,'').toUpperCase(),'EUR'+amount.toFixed(2),'','',ref].join('\n')}
 function qrImg(text){try{var q=qrcode(0,'M');q.addData(text,'Byte');q.make();return q.createDataURL(6,2)}catch(e){return ''}}
 function payBlock(s){
   var p=state.config.paiement,amt=amountOf(s);
-  if(!p||!p.iban) return '<div class="pay">Montant à régler : <b>'+eur(amt)+'</b></div>';
+  if(!p||!p.iban) return '<div class="pay">Montant à régler : <b>'+eur(amt)+'</b><br>Code de paiement : <b>'+payCode(s.sejour)+'</b></div>';
   var ref=reference(s),img=amt>0?qrImg(qrData(p,amt,ref)):'';
   return '<div class="pay"><div class="muted small">Montant à régler</div><div class="big">'+eur(amt)+'</div>'+
     '<div class="small muted">'+plural(nights(s.arrivee,s.depart),'nuit')+' × '+s.items.reduce(function(a,i){return a+i.personnes},0)+' pers. × '+eur(+state.config.tarif)+'</div>'+
@@ -420,6 +423,7 @@ function payBlock(s){
     '<dt>IBAN</dt><dd><span id="ibanTxt">'+esc(p.iban)+'</span><button class="copy" data-copy="'+esc((p.iban||'').replace(/\s/g,''))+'">copier</button></dd>'+
     (p.bic?'<dt>BIC</dt><dd>'+esc(p.bic)+'</dd>':'')+
     '<dt>Référence</dt><dd>'+esc(ref)+'<button class="copy" data-copy="'+esc(ref)+'">copier</button></dd></dl>'+
+    '<div class="paycode">Code de paiement : <b>'+payCode(s.sejour)+'</b><br><span class="small">Indiquez-le dans le libellé de votre virement : c\'est lui qui permet de savoir qui a payé.</span></div>'+
     (img?'<div class="qr"><img alt="QR code de virement" src="'+img+'"><div class="small muted" style="text-align:center;margin-top:4px">Scannez avec votre application bancaire (fonction « payer par QR code » ou « scanner un RIB ») : le virement est pré-rempli.</div></div>':'')+
     '</div>';
 }

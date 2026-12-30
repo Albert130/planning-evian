@@ -1,7 +1,9 @@
 /**
  * Planning des réservations Evian — "base de données" Google Sheet.
  * Version 3 (30/12/2026) : statut payé, contact, historique des modifications,
- * onglet Infos pratiques, récapitulatif par e-mail le 1er et le 15 du mois.
+ * onglet Infos pratiques, récapitulatif par e-mail le 1er et le 15 du mois,
+ * code de paiement par séjour (à mettre dans le libellé du virement),
+ * coche « Payé » automatique à partir de l'onglet « Virements ».
  *
  * Publié en "Application Web" (exécuter en tant que : moi, accès : tout le
  * monde). La page web (GitHub Pages) l'appelle pour lire et enregistrer.
@@ -14,8 +16,9 @@ var SHEET_RESA = 'Réservations';
 var SHEET_PARAMS = 'Paramètres';
 var SHEET_HISTO = 'Historique';
 var SHEET_INFOS = 'Infos';
+var SHEET_VIR = 'Virements';
 var HEADERS = ['ID', 'Créée le', 'Espace', 'Arrivée', 'Départ', 'Personnes',
-               'Famille / responsable', 'Commentaire', 'Code modif', 'Statut',
+               'Famille / responsable', 'Commentaire', 'Code paiement', 'Statut',
                'Modifiée le', 'Séjour', 'Payé', 'Contact'];
 var NCOL = HEADERS.length;
 var COL_PAYE = 13, COL_CONTACT = 14;
@@ -68,6 +71,9 @@ function installer() {
   var rows = Math.max(resa.getMaxRows() - 1, 1);
   resa.getRange(2, COL_PAYE, rows, 1).insertCheckboxes();
   resa.getRange(1, COL_PAYE).setNote('Cochez quand le séjour est payé : la page affiche alors « payé ».');
+  resa.getRange(1, 9).setNote('Code à rappeler dans le libellé du virement, pour retrouver qui a payé.');
+  // Code de paiement pour les séjours existants
+  readAll_().forEach(function (r) { resa.getRange(r.rowIndex, 9).setValue(payCode_(r.sejour)); });
 
   ensureParams_();
 
@@ -90,6 +96,24 @@ function installer() {
     inf.setColumnWidth(1, 200); inf.setColumnWidth(2, 600);
     inf.getRange('B:B').setWrap(true);
   }
+
+  var vir = ss.getSheetByName(SHEET_VIR);
+  if (!vir) {
+    vir = ss.insertSheet(SHEET_VIR);
+    vir.getRange(1, 1, 1, 6).setValues([['Date', 'Libellé du virement', 'Montant (€)',
+      'Code trouvé', 'Séjour', 'Résultat']]).setFontWeight('bold').setBackground('#dbeaf7');
+    vir.getRange(1, 4, 1, 3).setBackground('#eeeeee');
+    vir.getRange(1, 2).setNote('Collez ici les virements reçus (copie du relevé ou export CSV Boursorama) : date, libellé, montant. ' +
+      'Les colonnes grises sont remplies automatiquement chaque nuit, ou via le menu Evian › Rapprocher les virements.');
+    vir.setFrozenRows(1);
+    vir.setColumnWidth(2, 460); vir.setColumnWidth(5, 220); vir.setColumnWidth(6, 260);
+  }
+
+  // Rapprochement automatique des virements chaque nuit vers 6 h
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'rapprocherVirements') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('rapprocherVirements').timeBased().everyDays(1).atHour(6).create();
 
   // Récapitulatif par e-mail le 1er et le 15 de chaque mois, vers 8 h
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -156,7 +180,8 @@ function publicData_() {
     .map(function (r) {
       return { id: r.id, sejour: r.sejour, espace: r.espace, arrivee: r.arrivee,
                depart: r.depart, personnes: r.personnes, famille: r.famille,
-               commentaire: r.commentaire, contact: r.contact, paye: r.paye };
+               commentaire: r.commentaire, contact: r.contact, paye: r.paye,
+               code: payCode_(r.sejour) };
     });
   return {
     ok: true,
@@ -208,7 +233,7 @@ function save_(b) {
       var id = 'R' + (new Date().getTime() + i).toString(36).toUpperCase();
       var paye = existing.length ? existing[0].paye : false;
       sh.appendRow([id, now, it.espace, v.arrivee, v.depart, it.personnes,
-                    v.famille, v.commentaire, '', 'confirmée', '', sejour, paye, v.contact]);
+                    v.famille, v.commentaire, payCode_(sejour), 'confirmée', '', sejour, paye, v.contact]);
       sh.getRange(sh.getLastRow(), COL_PAYE).insertCheckboxes();
       if (paye) sh.getRange(sh.getLastRow(), COL_PAYE).check();
     }
@@ -261,9 +286,74 @@ function validate_(b) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Menu dans la Google Sheet                                           */
+/* ------------------------------------------------------------------ */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Evian')
+    .addItem('Rapprocher les virements', 'rapprocherVirements')
+    .addItem('Envoyer le récapitulatif maintenant', 'envoyerRecap')
+    .addToUi();
+}
+
+/* ------------------------------------------------------------------ */
+/* Rapprochement : codes EVxxxxx trouvés dans l'onglet « Virements »    */
+/* ------------------------------------------------------------------ */
+function rapprocherVirements() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var vir = ss.getSheetByName(SHEET_VIR);
+  if (!vir || vir.getLastRow() < 2) return;
+  var p = getParams_();
+  var rows = readAll_().filter(function (r) { return r.statut !== 'annulée'; });
+  var stays = groupStays_(rows), byCode = {};
+  stays.forEach(function (s) { s.code = payCode_(s.sejour); s.du = amount_(s, p.tarif); s.recu = 0; byCode[s.code] = s; });
+
+  var n = vir.getLastRow() - 1;
+  var vals = vir.getRange(2, 1, n, 3).getValues();
+  var out = [], found = [];
+  vals.forEach(function (v, i) {
+    var lib = String(v[1] || '');
+    var amt = parseAmount_(v[2]);
+    if (!lib && !v[2]) { out.push(['', '', '']); return; }
+    var flat = lib.toUpperCase().replace(/[\s\-_.]/g, ''), re = /EV[A-HJ-NP-Z2-9]{5}/g, m, cands = [];
+    while ((m = re.exec(flat))) { cands.push(m[0]); re.lastIndex = m.index + 1; }
+    if (!cands.length) { out.push(['', '', 'pas de code']); return; }
+    var known = cands.filter(function (c) { return byCode[c]; });
+    var code = known.length ? known[0] : cands[0], s = byCode[code];
+    if (!s) { out.push([code, '', 'code inconnu (séjour annulé ?)']); return; }
+    s.recu += amt; found.push({ i: i, s: s });
+    out.push([code, s.famille + ' ' + frDate_(s.arrivee), '']);
+  });
+  found.forEach(function (f) {
+    var s = f.s;
+    out[f.i][2] = s.recu + 0.005 >= s.du ? 'payé (' + fmtEur_(s.recu) + ' / ' + fmtEur_(s.du) + ')'
+                                         : 'partiel : ' + fmtEur_(s.recu) + ' / ' + fmtEur_(s.du);
+  });
+  vir.getRange(2, 4, n, 3).setValues(out);
+
+  // Coche « Payé » (ne décoche jamais : une coche manuelle reste valable)
+  var sh = sheet_(), now = nowStr_();
+  stays.forEach(function (s) {
+    if (s.recu > 0 && s.recu + 0.005 >= s.du && !s.paye) {
+      rows.filter(function (r) { return r.sejour === s.sejour; })
+          .forEach(function (r) { sh.getRange(r.rowIndex, COL_PAYE).check(); });
+      log_('Paiement reçu', s.sejour, s.famille, fmtEur_(s.recu) + ' reçus pour ' + fmtEur_(s.du) + ' dus (code ' + s.code + ')');
+    }
+  });
+}
+
+function parseAmount_(v) {
+  if (typeof v === 'number') return Math.abs(v);
+  var t = String(v || '').replace(/\s|€/g, '');
+  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  var x = parseFloat(t);
+  return isNaN(x) ? 0 : Math.abs(x);
+}
+
+/* ------------------------------------------------------------------ */
 /* Récapitulatif par e-mail (déclenché le 1er et le 15 du mois)         */
 /* ------------------------------------------------------------------ */
 function envoyerRecap() {
+  try { rapprocherVirements(); } catch (e) {}
   var p = getParams_();
   if (!p.email) return;
   var props = PropertiesService.getScriptProperties();
@@ -287,12 +377,12 @@ function envoyerRecap() {
   html += upcoming.length ? '<ul>' + upcoming.map(function (s) {
     return '<li>' + frDate_(s.arrivee) + ' → ' + frDate_(s.depart) + ' : <b>' + esc_(s.famille) + '</b> — ' +
            s.items.map(function (i) { return i.espace + ' ' + i.personnes + ' pers.'; }).join(' + ') +
-           ' — ' + fmtEur_(amount_(s, p.tarif)) + (s.paye ? ' ✓ payé' : ' (à régler)') + '</li>';
+           ' — ' + fmtEur_(amount_(s, p.tarif)) + (s.paye ? ' ✓ payé' : ' (à régler, code ' + payCode_(s.sejour) + ')') + '</li>';
   }).join('') + '</ul>' : '<p>Aucun.</p>';
   html += '<h3>Séjours commencés ou passés non marqués payés (' + unpaid.length + ')</h3>';
   html += unpaid.length ? '<ul>' + unpaid.map(function (s) {
     return '<li>' + frDate_(s.arrivee) + ' → ' + frDate_(s.depart) + ' : <b>' + esc_(s.famille) + '</b> — ' +
-           fmtEur_(amount_(s, p.tarif)) + '</li>';
+           fmtEur_(amount_(s, p.tarif)) + ' — code <b>' + payCode_(s.sejour) + '</b></li>';
   }).join('') + '</ul>' : '<p>Aucun.</p>';
   html += '<p><a href="' + PAGE_URL + '">Ouvrir le planning</a> · ' +
           '<a href="https://docs.google.com/spreadsheets/d/' + SPREADSHEET_ID + '/edit">Ouvrir la Google Sheet</a></p></div>';
@@ -406,6 +496,16 @@ function sheet_() {
 function amount_(s, tarif) {
   var n = nights_(s.arrivee, s.depart);
   return s.items.reduce(function (a, i) { return a + n * i.personnes * tarif; }, 0);
+}
+/** Code de paiement court et stable, calculé à partir de l'identifiant du séjour
+ *  (même calcul que sur la page web). */
+function payCode_(id) {
+  var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', h = 2166136261;
+  id = String(id);
+  for (var i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  var c = '';
+  for (var j = 0; j < 5; j++) { c += A.charAt(h % 32); h = Math.floor(h / 32); }
+  return 'EV' + c;
 }
 function fmtEur_(x) { return (Math.round(x * 100) / 100).toString().replace('.', ',') + ' €'; }
 function nowStr_() { return Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyy-MM-dd HH:mm'); }
