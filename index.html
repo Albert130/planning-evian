@@ -123,6 +123,18 @@ textarea{min-height:70px;resize:vertical}
 .err{color:var(--red);font-size:.9rem;margin-top:8px}
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto}
+.tab{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 8px;font-size:.88rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.badge{display:inline-block;font-size:.72rem;font-weight:700;border-radius:6px;padding:1px 6px}
+.badge.paid{background:var(--free);color:#1e6b3a} .badge.due{background:var(--some);color:#7a5a00}
+.contact{font-size:.85rem;margin-top:2px}
+.monthsep{font-weight:700;text-transform:capitalize;margin:16px 4px 8px;color:var(--brand)}
+.infos dt{font-weight:700;margin-top:10px} .infos dd{margin:2px 0 0;white-space:pre-wrap}
+.histo{list-style:none;padding:0;margin:0;font-size:.88rem}
+.histo li{padding:7px 0;border-bottom:1px solid var(--line)}
+.histo .d{color:var(--muted);font-size:.78rem}
+.agenda a,.agenda button{display:block;width:100%;text-align:center;margin-top:8px;text-decoration:none}
 footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 </style>
 </head>
@@ -133,6 +145,8 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 </header>
 <main>
   <div id="banner"></div>
+  <div class="tabs"><button class="tab on" data-v="vCal">📅 Calendrier</button><button class="tab" data-v="vList">📋 À venir</button><button class="tab" data-v="vInfo">ℹ️ Infos</button></div>
+  <section id="vCal">
   <div class="help">
     <span><span class="chip A">A</span> <b>Appartement</b> <span id="capA"></span> &nbsp; <span class="chip B">B</span> <b>Bibliothèque</b> <span id="capB"></span></span>
     <span>👉 <b>Pour réserver :</b> touchez le jour d'arrivée, puis le jour de départ.</span>
@@ -156,6 +170,12 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 
   <h2 class="section" id="staysTitle">Séjours du mois</h2>
   <div id="stays"></div>
+  </section>
+  <section id="vList" hidden><div id="upcoming"></div></section>
+  <section id="vInfo" hidden>
+    <div class="card"><h2 style="margin:0 0 4px;font-size:1.05rem">Infos pratiques</h2><div id="infos"></div></div>
+    <div class="card" style="margin-top:12px"><h2 style="margin:0 0 4px;font-size:1.05rem">Historique des modifications</h2><div class="small muted">Les 40 dernières réservations, modifications et annulations.</div><ul class="histo" id="histo"></ul></div>
+  </section>
 
   <footer>Les réservations sont enregistrées dans la Google Sheet familiale. Pour toute question, contactez Albert.</footer>
 </main>
@@ -164,7 +184,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script src="qrcode.js"></script>
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <script>
 (function(){
 'use strict';
@@ -203,7 +223,8 @@ function stays(){
   var m={},out=[];
   state.rows.forEach(function(r){
     var k=r.sejour||r.id;
-    if(!m[k]){m[k]={sejour:k,arrivee:r.arrivee,depart:r.depart,famille:r.famille,commentaire:r.commentaire,items:[]};out.push(m[k])}
+    if(!m[k]){m[k]={sejour:k,arrivee:r.arrivee,depart:r.depart,famille:r.famille,commentaire:r.commentaire,contact:r.contact||'',paye:true,items:[]};out.push(m[k])}
+    if(!r.paye)m[k].paye=false;
     m[k].items.push({espace:r.espace,personnes:+r.personnes});
   });
   out.forEach(function(s){s.items.sort(function(a,b){return a.espace<b.espace?-1:1})});
@@ -224,7 +245,7 @@ function demoAll(){try{var s=JSON.parse(localStorage.getItem('evian_demo2')||'nu
 function demoCall(body){
   var all=demoAll(),res={ok:true};
   if(body&&body.action==='save'){var sj=body.sejour||('D'+Date.now());all=all.filter(function(r){return r.sejour!==sj});
-    body.items.forEach(function(it,i){all.push({id:sj+i,sejour:sj,espace:it.espace,arrivee:body.arrivee,depart:body.depart,personnes:+it.personnes,famille:body.famille,commentaire:body.commentaire})});res.saved={sejour:sj}}
+    body.items.forEach(function(it,i){all.push({id:sj+i,sejour:sj,espace:it.espace,arrivee:body.arrivee,depart:body.depart,personnes:+it.personnes,famille:body.famille,commentaire:body.commentaire,contact:body.contact||''})});res.saved={sejour:sj}}
   if(body&&body.action==='cancel'){all=all.filter(function(r){return r.sejour!==body.sejour});res.cancelled=body.sejour}
   localStorage.setItem('evian_demo2',JSON.stringify(all));
   res.config=state.config;res.reservations=all;return Promise.resolve(res)}
@@ -234,7 +255,7 @@ function call(body){
   var url=body?API:API+(API.indexOf('?')<0?'?':'&')+'t='+Date.now();
   return fetch(url,opts).then(function(r){return r.json()}).then(function(d){if(!d.ok)throw new Error(d.error||'Erreur inconnue');return d});
 }
-function apply(d){if(d.config)state.config=d.config;state.rows=(d.reservations||[]).map(function(r){r.personnes=+r.personnes;r.sejour=r.sejour||r.id;return r});render()}
+function apply(d){if(d.config)state.config=d.config;state.histo=d.historique||state.histo||[];state.rows=(d.reservations||[]).map(function(r){r.personnes=+r.personnes;r.sejour=r.sejour||r.id;return r});render()}
 function load(){return call(null).then(function(d){apply(d);setBanner()}).catch(function(e){setBanner('Impossible de charger le planning ('+esc(e.message)+'). Vérifiez votre connexion puis rechargez la page.','err')})}
 
 /* ---------- rendu ---------- */
@@ -249,7 +270,7 @@ function render(){
   document.title=c.titre||'Evian';
   document.getElementById('capA').textContent='('+space('Appartement').capacite+' places)';
   document.getElementById('capB').textContent='('+space('Bibliothèque').capacite+' places)';
-  renderCal();renderDay();renderStays();
+  renderCal();renderDay();renderStays();renderUpcoming();renderInfo();
 }
 function chipCls(free,cap){return free<0?'over':free===0?'full':free<cap?'some':'free'}
 function renderCal(){
@@ -324,22 +345,64 @@ function renderDay(){
 function updFab(){var b=document.getElementById('fab'),a=state.rangeStart,z=state.rangeEnd;
   b.textContent=a&&z?'＋ Réserver '+fmtShort(a)+' → '+fmtShort(z):'＋ Réserver'}
 function itemsText(s){return s.items.map(function(it){return esc(it.espace)+' '+it.personnes+' pers.'}).join(' + ')}
+function stayCard(s){
+  var n=nights(s.arrivee,s.depart),k=s.items.map(function(i){return key(i.espace)}).join('');
+  return '<div class="stay '+k+'"><div class="body"><div class="fam">'+esc(s.famille)+'</div>'+
+    '<div class="meta">'+fmtDay(s.arrivee)+' → '+fmtDay(s.depart)+' · '+plural(n,'nuit')+'<br>'+itemsText(s)+'</div>'+
+    (s.contact?'<div class="contact">📞 '+esc(s.contact)+'</div>':'')+
+    (s.commentaire?'<div class="com">'+esc(s.commentaire)+'</div>':'')+'</div>'+
+    '<div class="right"><span class="amount">'+eur(amountOf(s))+'</span>'+
+    (s.paye?'<span class="badge paid">✓ payé</span>':'<span class="badge due">à régler</span>')+
+    (s.paye?'':'<button class="linkbtn" data-pay="'+esc(s.sejour)+'">Payer</button>')+
+    '<button class="linkbtn" data-cal="'+esc(s.sejour)+'">📅 Agenda</button>'+
+    '<button class="linkbtn" data-edit="'+esc(s.sejour)+'">Modifier</button></div></div>';
+}
 function renderStays(){
   var m=state.month,y=m.getFullYear(),mo=m.getMonth(),start=iso(new Date(y,mo,1,12)),end=iso(new Date(y,mo+1,1,12));
   var list=stays().filter(function(s){return s.arrivee<end&&s.depart>start}).sort(function(a,b){return a.arrivee<b.arrivee?-1:1});
   document.getElementById('staysTitle').textContent='Séjours en '+MONTHS[mo]+' '+y+' ('+list.length+')';
-  var h=list.length?'':'<div class="card small muted">Aucun séjour prévu ce mois-ci.</div>';
-  list.forEach(function(s){
-    var n=nights(s.arrivee,s.depart),k=s.items.map(function(i){return key(i.espace)}).join('');
-    h+='<div class="stay '+k+'"><div class="body"><div class="fam">'+esc(s.famille)+'</div>'+
-      '<div class="meta">'+fmtDay(s.arrivee)+' → '+fmtDay(s.depart)+' · '+plural(n,'nuit')+'<br>'+itemsText(s)+'</div>'+
-      (s.commentaire?'<div class="com">'+esc(s.commentaire)+'</div>':'')+'</div>'+
-      '<div class="right"><span class="amount">'+eur(amountOf(s))+'</span>'+
-      '<button class="linkbtn" data-pay="'+esc(s.sejour)+'">Payer</button><button class="linkbtn" data-edit="'+esc(s.sejour)+'">Modifier</button></div></div>';
-  });
-  var el=document.getElementById('stays');el.innerHTML=h;
-  Array.prototype.forEach.call(el.querySelectorAll('[data-edit]'),function(b){b.onclick=function(){openForm(stayById(b.getAttribute('data-edit')))}});
-  Array.prototype.forEach.call(el.querySelectorAll('[data-pay]'),function(b){b.onclick=function(){openPay(stayById(b.getAttribute('data-pay')))}});
+  document.getElementById('stays').innerHTML=list.length?list.map(stayCard).join(''):'<div class="card small muted">Aucun séjour prévu ce mois-ci.</div>';
+}
+function renderUpcoming(){
+  var t=todayIso(),list=stays().filter(function(s){return s.depart>=t}).sort(function(a,b){return a.arrivee<b.arrivee?-1:1});
+  var h='<div class="small muted" style="margin:0 4px 6px">'+plural(list.length,'séjour')+' à venir ou en cours.</div>',cur='';
+  list.forEach(function(s){var d=parse(s.arrivee<t?t:s.arrivee),lab=MONTHS[d.getMonth()]+' '+d.getFullYear();if(lab!==cur){cur=lab;h+='<div class="monthsep">'+lab+'</div>'}h+=stayCard(s)});
+  if(!list.length)h+='<div class="card small muted">Aucun séjour prévu.</div>';
+  document.getElementById('upcoming').innerHTML=h;
+}
+function renderInfo(){
+  var inf=state.config.infos||[];
+  document.getElementById('infos').innerHTML=inf.length?'<dl class="infos">'+inf.map(function(i){return '<dt>'+esc(i.titre)+'</dt><dd>'+linkify(esc(i.texte))+'</dd>'}).join('')+'</dl>':'<div class="small muted">Rien pour l\'instant. Albert peut les compléter dans l\'onglet « Infos » de la Google Sheet.</div>';
+  var hs=state.histo||[];
+  document.getElementById('histo').innerHTML=hs.length?hs.map(function(x){return '<li><b>'+esc(x.action)+'</b> — '+esc(x.famille)+'<br>'+esc(x.detail)+'<div class="d">'+esc(x.date)+'</div></li>'}).join(''):'<li class="muted">Aucune modification enregistrée pour l\'instant.</li>';
+}
+function linkify(t){return t.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-edit],[data-pay],[data-cal],.tab');if(!b)return;
+  if(b.classList.contains('tab')){Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===b)});
+    ['vCal','vList','vInfo'].forEach(function(v){document.getElementById(v).hidden=v!==b.getAttribute('data-v')});
+    document.getElementById('fab').style.display=b.getAttribute('data-v')==='vInfo'?'none':'';return}
+  var id=b.getAttribute('data-edit')||b.getAttribute('data-pay')||b.getAttribute('data-cal'),st=stayById(id);if(!st)return;
+  if(b.hasAttribute('data-edit'))openForm(st);else if(b.hasAttribute('data-pay'))openPay(st);else openAgenda(st);
+});
+
+/* ---------- agenda : Google Agenda ou fichier .ics ---------- */
+function ymd(x){return x.replace(/-/g,'')}
+function calText(s){return 'Evian — '+s.famille}
+function calDetails(s){return itemsText(s).replace(/&amp;/g,'&')+(s.commentaire?'\n'+s.commentaire:'')+'\nArrivée l\'après-midi du '+fmtLong(s.arrivee)+', départ le matin du '+fmtLong(s.depart)+'.\n'+location.href.split('?')[0]}
+function openAgenda(s){
+  var g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(calText(s))+'&dates='+ymd(s.arrivee)+'/'+ymd(addDays(s.depart,1))+'&details='+encodeURIComponent(calDetails(s))+'&location='+encodeURIComponent('Evian-les-Bains');
+  body.innerHTML='<h2>Ajouter à mon agenda</h2><p class="small">'+esc(s.famille)+' · '+fmtLong(s.arrivee)+' → '+fmtLong(s.depart)+'</p>'+
+    '<div class="agenda"><a class="btn primary" href="'+g+'" target="_blank" rel="noopener">Google Agenda</a><button class="btn ghost" id="ics">iPhone, Outlook… (fichier .ics)</button></div>'+
+    '<div class="actions"><button class="btn ghost" id="ax">Fermer</button></div>';
+  document.getElementById('ax').onclick=close;
+  document.getElementById('ics').onclick=function(){
+    function e(t){return String(t).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,function(c){return '\\'+c})}
+    var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Evian//Planning//FR','BEGIN:VEVENT','UID:'+s.sejour+'@evian-planning','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+      'DTSTART;VALUE=DATE:'+ymd(s.arrivee),'DTEND;VALUE=DATE:'+ymd(addDays(s.depart,1)),'SUMMARY:'+e(calText(s)),'DESCRIPTION:'+e(calDetails(s)),'LOCATION:Evian-les-Bains','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='evian-'+s.arrivee+'.ics';document.body.appendChild(a);a.click();a.remove();
+  };
+  show();
 }
 
 /* ---------- paiement : RIB + QR code de virement (norme EPC) ---------- */
@@ -386,7 +449,7 @@ function overbook(f,ignore){
 function openForm(s,startDate,endDate){
   var edit=!!s,ign=edit?s.sejour:null;
   var f={arrivee:s?s.arrivee:(startDate||''),depart:s?s.depart:(endDate||(startDate?addDays(startDate,7):'')),
-    famille:s?s.famille:(localStorage.getItem('evian_nom')||''),commentaire:s?s.commentaire:'',items:[]};
+    famille:s?s.famille:(localStorage.getItem('evian_nom')||''),contact:s?(s.contact||''):(localStorage.getItem('evian_contact')||''),commentaire:s?s.commentaire:'',items:[]};
   var sel={};if(s)s.items.forEach(function(i){sel[i.espace]=i.personnes});else sel['Appartement']=2;
   var h='<h2>'+(edit?'Modifier le séjour':'Nouvelle réservation')+'</h2>'+
     '<div class="row2"><div><label for="fa">Jour d\'arrivée</label><input type="date" id="fa"></div><div><label for="fd">Jour de départ</label><input type="date" id="fd"></div></div>'+
@@ -395,13 +458,14 @@ function openForm(s,startDate,endDate){
       return '<div class="sp '+k+'" data-e="'+esc(e.id)+'"><label class="hd" style="margin:0"><input type="checkbox"><span><b>'+esc(e.nom)+'</b><small>'+e.capacite+' places · '+esc(e.detail||'')+'</small></span></label>'+
       '<div class="cnt"><span>Personnes :</span><div class="stepper"><button type="button" class="m">−</button><input type="number" min="1" max="50" inputmode="numeric"><button type="button" class="p">+</button></div></div></div>'}).join('')+
     '<label for="ff">Famille / responsable</label><input type="text" id="ff" maxlength="120" placeholder="ex. Famille Vettese et Arnulf" autocomplete="name">'+
+    '<label for="fk">Téléphone ou contact <span class="muted">(facultatif)</span></label><input type="text" id="fk" maxlength="120" placeholder="ex. 06 12 34 56 78" autocomplete="tel">'+
     '<label for="fc">Commentaire <span class="muted">(facultatif)</span></label><textarea id="fc" maxlength="500" placeholder="ex. 2 adultes + 3 enfants, arrivée tard le soir"></textarea>'+
     '<div class="summary" id="sum"></div><div id="warn"></div><div class="err" id="ferr"></div>'+
     '<div class="actions">'+(edit?'<button class="btn danger" id="fdel">Annuler le séjour</button>':'')+
     '<button class="btn ghost" id="fx">Fermer</button><button class="btn primary" id="fok">'+(edit?'Enregistrer':'Réserver')+'</button></div>';
   body.innerHTML=h;
   var $=function(id){return document.getElementById(id)};
-  $('fa').value=f.arrivee;$('fd').value=f.depart;$('ff').value=f.famille;$('fc').value=f.commentaire;
+  $('fa').value=f.arrivee;$('fd').value=f.depart;$('ff').value=f.famille;$('fk').value=f.contact;$('fc').value=f.commentaire;
   var sps=body.querySelectorAll('.sp');
   Array.prototype.forEach.call(sps,function(sp){
     var e=sp.getAttribute('data-e'),cb=sp.querySelector('input[type=checkbox]'),n=sp.querySelector('input[type=number]');
@@ -411,7 +475,7 @@ function openForm(s,startDate,endDate){
     sp.querySelector('.p').onclick=function(){n.value=(parseInt(n.value,10)||0)+1;upd()};
     n.addEventListener('input',upd);
   });
-  function read(){f.arrivee=$('fa').value;f.depart=$('fd').value;f.famille=$('ff').value.trim();f.commentaire=$('fc').value.trim();f.items=[];
+  function read(){f.arrivee=$('fa').value;f.depart=$('fd').value;f.famille=$('ff').value.trim();f.commentaire=$('fc').value.trim();f.contact=$('fk').value.trim();f.items=[];
     Array.prototype.forEach.call(sps,function(sp){if(sp.querySelector('input[type=checkbox]').checked)f.items.push({espace:sp.getAttribute('data-e'),personnes:parseInt(sp.querySelector('input[type=number]').value,10)||0})})}
   function upd(){
     read();
@@ -437,13 +501,13 @@ function openForm(s,startDate,endDate){
     read();$('ferr').textContent='';
     if(!f.famille){$('ferr').textContent='Indiquez le nom de la famille ou du responsable.';$('ff').focus();return}
     var lbl=$('fok').textContent;busy($('fok'),true);
-    call({action:'save',sejour:ign||undefined,arrivee:f.arrivee,depart:f.depart,famille:f.famille,commentaire:f.commentaire,items:f.items}).then(function(d){
-      localStorage.setItem('evian_nom',f.famille);apply(d);
+    call({action:'save',sejour:ign||undefined,arrivee:f.arrivee,depart:f.depart,famille:f.famille,commentaire:f.commentaire,contact:f.contact,items:f.items}).then(function(d){
+      localStorage.setItem('evian_nom',f.famille);localStorage.setItem('evian_contact',f.contact);apply(d);
       var st=stayById(d.saved.sejour)||{sejour:d.saved.sejour,arrivee:f.arrivee,depart:f.depart,famille:f.famille,items:f.items};
       state.month=new Date(parse(f.arrivee).getFullYear(),parse(f.arrivee).getMonth(),1,12);state.selected=f.arrivee;render();
       body.innerHTML='<h2>'+(edit?'Séjour modifié ✅':'Réservation enregistrée 🎉')+'</h2><p class="small">'+esc(st.famille)+' · '+itemsText(st)+'<br>'+fmtLong(st.arrivee)+' → '+fmtLong(st.depart)+'</p>'+
-        payBlock(st)+'<div class="actions"><button class="btn primary" id="fx2">OK</button></div>';
-      $('fx2').onclick=close;wireCopy();
+        payBlock(st)+'<div class="actions"><button class="btn ghost" id="fcal">📅 Ajouter à mon agenda</button><button class="btn primary" id="fx2">OK</button></div>';
+      $('fx2').onclick=close;wireCopy();$('fcal').onclick=function(){openAgenda(st)};
     }).catch(function(e){busy($('fok'),false,lbl);$('ferr').textContent=e.message;load()});
   };
   if(edit)$('fdel').onclick=function(){
