@@ -30,7 +30,7 @@ var DEFAULT_PARAMS = [
   ['Tarif par nuit et par personne (€)', 5, 'Forfait journalier'],
   ['Code administrateur', '', '(plus utilisé)'],
   ['Nom affiché', 'Evian — planning de la maison', 'Titre de la page'],
-  ['Titulaire du compte', 'VETTESE HELENE', 'Nom exact du titulaire, pour le virement'],
+  ['Titulaire du compte', 'Villa Duplan', 'Nom du bénéficiaire affiché pour le virement'],
   ['IBAN', 'FR76 4061 8803 6300 0403 2728 117', 'Compte de l\'indivision'],
   ['BIC', 'BOUSFRPPXXX', ''],
   ['E-mail récapitulatif', 'albert.arnulf@gmail.com', 'Reçoit le récapitulatif le 1er et le 15 du mois (plusieurs adresses : séparer par des virgules)']

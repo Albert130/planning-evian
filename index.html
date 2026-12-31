@@ -183,8 +183,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
 
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
-<script src="qrcode.js"></script>
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script>
 (function(){
 'use strict';
@@ -411,15 +410,13 @@ function qrImg(text){try{var q=qrcode(0,'M');q.addData(text,'Byte');q.make();ret
 function payBlock(s){
   var p=state.config.paiement,amt=amountOf(s);
   if(!p||!p.iban) return '<div class="pay">Montant à régler : <b>'+eur(amt)+'</b><br>Code de paiement : <b>'+payCode(s.sejour)+'</b></div>';
-  var ref=reference(s),img=amt>0?qrImg(qrData(p,amt,ref)):'';
   return '<div class="pay"><div class="muted small">Montant à régler</div><div class="big">'+eur(amt)+'</div>'+
     '<div class="small muted">'+plural(nights(s.arrivee,s.depart),'nuit')+' × '+s.items.reduce(function(a,i){return a+i.personnes},0)+' pers. × '+eur(+state.config.tarif)+'</div>'+
     '<dl><dt>Bénéficiaire</dt><dd>'+esc(p.titulaire)+'</dd>'+
     '<dt>IBAN</dt><dd><span id="ibanTxt">'+esc(p.iban)+'</span><button class="copy" data-copy="'+esc((p.iban||'').replace(/\s/g,''))+'">copier</button></dd>'+
     (p.bic?'<dt>BIC</dt><dd>'+esc(p.bic)+'</dd>':'')+
-    '<dt>Référence</dt><dd>'+esc(ref)+'<button class="copy" data-copy="'+esc(ref)+'">copier</button></dd></dl>'+
-    '<div class="paycode">Code de paiement : <b>'+payCode(s.sejour)+'</b><br><span class="small">Indiquez-le dans le libellé de votre virement : c\'est lui qui permet de savoir qui a payé.</span></div>'+
-    (img?'<div class="qr"><img alt="QR code de virement" src="'+img+'"><div class="small muted" style="text-align:center;margin-top:4px">Scannez avec votre application bancaire (fonction « payer par QR code » ou « scanner un RIB ») : le virement est pré-rempli.</div></div>':'')+
+    '</dl>'+
+    '<div class="paycode">Code de paiement : <b>'+payCode(s.sejour)+'</b><br><span class="small">À indiquer dans le libellé de votre virement : c\'est lui qui permet de savoir qui a payé.</span></div><button class="copy" style="margin:6px auto 0;display:block" data-copy="'+payCode(s.sejour)+'">copier le code</button>'+
     '</div>';
 }
 function wireCopy(){Array.prototype.forEach.call(body.querySelectorAll('[data-copy]'),function(b){b.onclick=function(){
@@ -520,7 +517,6 @@ function openForm(s,startDate,endDate){
 function toast(m){setBanner('✅ '+esc(m),'ok');setTimeout(function(){setBanner()},4000)}
 
 /* ---------- démarrage ---------- */
-if(window.qrcode&&qrcode.stringToBytesFuncs&&qrcode.stringToBytesFuncs['UTF-8'])qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
 var t0=parse(todayIso());state.month=new Date(t0.getFullYear(),t0.getMonth(),1,12);state.selected=todayIso();
 document.getElementById('prev').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1,12);render()};
 document.getElementById('next').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1,12);render()};
