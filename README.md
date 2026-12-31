@@ -13,3 +13,10 @@ modifier ou annuler un séjour.
 Les réservations sont stockées dans la Google Sheet (onglet *Réservations*).
 Capacités, tarif (5 € par nuit et par personne) et code administrateur se
 règlent dans l'onglet *Paramètres*.
+
+## Fonctions (version 3, 30/12/2026)
+- Calendrier : séjours en barres (arrivée l'après-midi → départ le matin), nuitées en fines lignes A/B.
+- Sélection des dates en deux clics, réservation de l'Appartement et/ou de la Bibliothèque en une fois.
+- Surbooking autorisé avec alerte, montant dû, RIB, QR code de virement et code de paiement `EVxxxxx`.
+- Onglets « À venir » et « Infos » (infos pratiques + historique), ajout à l'agenda.
+- Script : coche « Payé » automatique depuis l'onglet *Virements*, récapitulatif e-mail le 1er et le 15.
