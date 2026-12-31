@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 header{background:var(--brand);color:#fff;padding:18px 16px 14px}
 header h1{margin:0;font-size:1.25rem}
 header p{margin:4px 0 0;opacity:.85;font-size:.9rem}
-main{max-width:900px;margin:0 auto;padding:12px 10px 110px}
+main{max-width:900px;margin:0 auto;padding:12px 10px 40px}
 .banner{background:#fff3d6;border:1px solid #f0d58c;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:.9rem}
 .banner.err{background:var(--full);border-color:#f3b3ae}
 .banner.ok{background:var(--free);border-color:#b7dfc3}
@@ -82,7 +82,6 @@ h2.section{font-size:1.05rem;margin:18px 4px 8px}
 .stay .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .amount{font-weight:700;white-space:nowrap}
 .linkbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:.85rem;cursor:pointer;white-space:nowrap}
-.fab{white-space:nowrap;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--brand);color:#fff;border:0;border-radius:999px;padding:14px 26px;font-size:1.05rem;font-weight:700;box-shadow:0 6px 18px rgba(31,78,121,.35);cursor:pointer;z-index:5}
 dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(20,30,40,.45)}
 .dlg{padding:16px}
@@ -182,11 +181,10 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:24px}
   <footer>Les réservations sont enregistrées dans la Google Sheet familiale. Pour toute question, contactez Albert.</footer>
 </main>
 
-<button class="fab" id="fab">＋ Réserver</button>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script src="qrcode.js"></script>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script>
 (function(){
 'use strict';
@@ -338,14 +336,11 @@ function renderDay(){
     else h+='<div class="small muted">Personne.</div>';
     h+='</div>';
   });
-  h+='<div class="actions" style="margin-top:6px"><button class="btn primary" id="bookDay">Réserver avec arrivée ce jour</button></div>';
   document.getElementById('dayPanel').innerHTML=h;
-  document.getElementById('bookDay').onclick=function(){openForm(null,s)};
   if(document.getElementById('rgBook')){document.getElementById('rgBook').onclick=function(){openForm(null,R0,R1)};
     document.getElementById('rgClear').onclick=function(){state.rangeStart=state.rangeEnd=null;updFab();renderCal();renderDay()}}
 }
-function updFab(){var b=document.getElementById('fab'),a=state.rangeStart,z=state.rangeEnd;
-  b.textContent=a&&z?'＋ Réserver '+fmtShort(a)+' → '+fmtShort(z):'＋ Réserver'}
+function updFab(){}
 function itemsText(s){return s.items.map(function(it){return esc(it.espace)+' '+it.personnes+' pers.'}).join(' + ')}
 function stayCard(s){
   var n=nights(s.arrivee,s.depart),k=s.items.map(function(i){return key(i.espace)}).join('');
@@ -383,7 +378,7 @@ document.addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('[data-edit],[data-pay],[data-cal],.tab');if(!b)return;
   if(b.classList.contains('tab')){Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===b)});
     ['vCal','vList','vInfo'].forEach(function(v){document.getElementById(v).hidden=v!==b.getAttribute('data-v')});
-    document.getElementById('fab').style.display=b.getAttribute('data-v')==='vInfo'?'none':'';return}
+    return}
   var id=b.getAttribute('data-edit')||b.getAttribute('data-pay')||b.getAttribute('data-cal'),st=stayById(id);if(!st)return;
   if(b.hasAttribute('data-edit'))openForm(st);else if(b.hasAttribute('data-pay'))openPay(st);else openAgenda(st);
 });
@@ -506,7 +501,7 @@ function openForm(s,startDate,endDate){
     if(!f.famille){$('ferr').textContent='Indiquez le nom de la famille ou du responsable.';$('ff').focus();return}
     var lbl=$('fok').textContent;busy($('fok'),true);
     call({action:'save',sejour:ign||undefined,arrivee:f.arrivee,depart:f.depart,famille:f.famille,commentaire:f.commentaire,contact:f.contact,items:f.items}).then(function(d){
-      localStorage.setItem('evian_nom',f.famille);localStorage.setItem('evian_contact',f.contact);apply(d);
+      localStorage.setItem('evian_nom',f.famille);localStorage.setItem('evian_contact',f.contact);state.rangeStart=state.rangeEnd=null;apply(d);
       var st=stayById(d.saved.sejour)||{sejour:d.saved.sejour,arrivee:f.arrivee,depart:f.depart,famille:f.famille,items:f.items};
       state.month=new Date(parse(f.arrivee).getFullYear(),parse(f.arrivee).getMonth(),1,12);state.selected=f.arrivee;render();
       body.innerHTML='<h2>'+(edit?'Séjour modifié ✅':'Réservation enregistrée 🎉')+'</h2><p class="small">'+esc(st.famille)+' · '+itemsText(st)+'<br>'+fmtLong(st.arrivee)+' → '+fmtLong(st.depart)+'</p>'+
@@ -530,7 +525,6 @@ var t0=parse(todayIso());state.month=new Date(t0.getFullYear(),t0.getMonth(),1,1
 document.getElementById('prev').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1,12);render()};
 document.getElementById('next').onclick=function(){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1,12);render()};
 document.getElementById('todayBtn').onclick=function(){var t=parse(todayIso());state.month=new Date(t.getFullYear(),t.getMonth(),1,12);state.selected=todayIso();render()};
-document.getElementById('fab').onclick=function(){if(state.rangeStart&&state.rangeEnd)return openForm(null,state.rangeStart,state.rangeEnd);openForm(null,state.selected&&state.selected>=todayIso()?state.selected:todayIso())};
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open)load()});
 setBanner();render();load();
 })();
